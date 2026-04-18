@@ -1,8 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "../../components/Navbar";
+import toast from "react-hot-toast";
+
+const API = "http://localhost:4000";
 
 const Expense = () => {
   const [expenses, setExpenses] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+
   const [form, setForm] = useState({
     amount: "",
     category: "",
@@ -10,52 +17,149 @@ const Expense = () => {
     description: ""
   });
 
-  // handle input change
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+  // 🔄 Fetch
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+
+      const [expRes, catRes] = await Promise.all([
+        fetch(`${API}/getExpenses`),
+        fetch(`${API}/categories`)
+      ]);
+
+      setExpenses(await expRes.json());
+      setCategories(await catRes.json());
+    } catch {
+      toast.error("Failed to load data");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // add expense
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // 🧾 Handle input
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  // 🧠 Submit decides only
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (!form.amount || isNaN(form.amount)) return;
+    if (!form.amount || isNaN(form.amount)) {
+      return toast.error("Enter valid amount");
+    }
 
-    const newExpense = {
-      ...form,
-      amount: parseFloat(form.amount),
-      id: Date.now()
-    };
+    if (editingId) {
+      updateExpense();
+    } else {
+      addExpense();
+    }
+  };
 
-    setExpenses((prev) => [...prev, newExpense]);
+  // ➕ ADD
+  const addExpense = async () => {
+    try {
+      const res = await fetch(`${API}/addExpense`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...form,
+          amount: Number(form.amount)
+        })
+      });
 
-    // reset form
+      if (!res.ok) throw new Error();
+
+      toast.success("Expense added");
+
+      await fetchData();
+      resetForm();
+
+    } catch {
+      toast.error("Failed to add expense");
+    }
+  };
+
+  // ✏️ UPDATE
+  const updateExpense = async () => {
+    try {
+      const res = await fetch(`${API}/updateExpense/${editingId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...form,
+          amount: Number(form.amount)
+        })
+      });
+
+      if (!res.ok) throw new Error();
+
+      toast.success("Expense updated");
+
+      await fetchData();
+      resetForm();
+
+    } catch {
+      toast.error("Failed to update expense");
+    }
+  };
+
+  // 🔄 Reset
+  const resetForm = () => {
     setForm({
       amount: "",
       category: "",
       date: "",
       description: ""
     });
+    setEditingId(null);
   };
 
-  // delete expense
-  const handleDelete = (id) => {
-    setExpenses(expenses.filter((item) => item.id !== id));
+  // ✏️ Edit
+  const handleEdit = (item) => {
+    setForm({
+      amount: item.amount,
+      category: item.category?._id || item.category,
+      date: item.date?.slice(0, 10),
+      description: item.description
+    });
+    setEditingId(item._id);
   };
 
-  // total expense
-  const total = expenses.reduce((sum, item) => sum + item.amount, 0);
+  // ❌ Delete
+  const handleDelete = async (id) => {
+    try {
+      await fetch(`${API}/deleteExpense/${id}`, { method: "DELETE" });
+      setExpenses((prev) => prev.filter((i) => i._id !== id));
+      toast.success("Deleted");
+    } catch {
+      toast.error("Delete failed");
+    }
+  };
+
+  const total = expenses.reduce((sum, i) => sum + i.amount, 0);
 
   return (
     <>
       <Navbar />
 
       <div className="p-6 max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold mb-4">Expense</h1>
+        <h1 className="text-2xl font-bold mb-4">
+          {editingId ? "Edit Expense" : "Add Expense"}
+        </h1>
 
         {/* FORM */}
         <form onSubmit={handleSubmit} className="bg-zinc-900 p-4 rounded space-y-3">
+
           <input
             type="number"
             name="amount"
@@ -65,14 +169,17 @@ const Expense = () => {
             className="w-full p-2 bg-black text-white"
           />
 
-          <input
-            type="text"
+          <select
             name="category"
-            placeholder="Category (Food, Rent...)"
             value={form.category}
             onChange={handleChange}
             className="w-full p-2 bg-black text-white"
-          />
+          >
+            <option value="">Select Category</option>
+            {categories.map((c) => (
+              <option key={c._id} value={c._id}>{c.name}</option>
+            ))}
+          </select>
 
           <input
             type="date"
@@ -91,37 +198,67 @@ const Expense = () => {
             className="w-full p-2 bg-black text-white"
           />
 
-          <button className="bg-red-500 px-4 py-2 w-full">
-            Add Expense
-          </button>
+          <div className="flex gap-2">
+            <button className="bg-red-500 px-4 py-2 w-full">
+              {editingId ? "Update" : "Add"}
+            </button>
+
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="bg-gray-500 px-4 py-2 w-full"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
 
-        {/* SUMMARY */}
+        {/* TOTAL */}
         <div className="mt-6 text-lg font-semibold">
           Total Expense: ₹{total}
         </div>
 
         {/* LIST */}
         <div className="mt-4 space-y-2">
-          {expenses.map((item) => (
-            <div
-              key={item.id}
-              className="bg-zinc-800 p-3 rounded flex justify-between items-center"
-            >
-              <div>
-                <p>₹{item.amount}</p>
-                <p className="text-sm text-gray-400">{item.category}</p>
-                <p className="text-xs text-gray-500">{item.date}</p>
-              </div>
-
-              <button
-                onClick={() => handleDelete(item.id)}
-                className="bg-red-600 px-3 py-1 text-sm rounded"
+          {loading ? (
+            <p className="text-gray-400">Loading...</p>
+          ) : (
+            expenses.map((item) => (
+              <div
+                key={item._id}
+                className="bg-zinc-800 p-3 rounded flex justify-between items-center"
               >
-                Delete
-              </button>
-            </div>
-          ))}
+                <div>
+                  <p>₹{item.amount}</p>
+                  <p className="text-sm text-gray-400">
+                    {item.category?.name}
+                  </p>
+                  <p className="text-xs text-gray-500">{item.description}</p>
+                  <p className="text-xs text-gray-600">
+                    {item.date?.slice(0, 10)}
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleEdit(item)}
+                    className="bg-yellow-500 px-3 py-1 text-sm rounded"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    onClick={() => handleDelete(item._id)}
+                    className="bg-red-600 px-3 py-1 text-sm rounded"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </>

@@ -1,8 +1,8 @@
 // expense tracker website
 import 'dotenv/config';
+import cookieParser from 'cookie-parser';
+import mongoose from 'mongoose';
 import express from "express"
-// import Expense from './models/ExpenseModel.js';
-// import expenses from './dummyData/expense.json' with { type: 'json' }
 import incomes from './dummyData/income.json' with { type: 'json' }
 import categories from './dummyData/categories.json' with { type: 'json' }
 import authRoutes from "./Routes/authRoutes.js";
@@ -13,6 +13,10 @@ import Budget from "./models/Budgetmodel.js";
 import cors from "cors";
 import { ca, ur } from 'zod/v4/locales';
 import Income from './models/IncomeModel.js';
+import crypto from 'crypto';
+import { exec } from 'child_process';
+import { Resend } from 'resend';
+
 
 
 
@@ -24,11 +28,21 @@ await connectDB();
 
 const app=express();
 app.use(express.json());
+app.use(cookieParser(process.env.SESSION_SECRET));
+
+app.use(cors({
+    origin: "http://localhost:5173",
+    credentials: true
+}))
 
 app.get("/",(req,res)=>{
     return res.send("hello from backend")
 })
 
+
+
+
+app.use("/auth", authRoutes);
 
 
 app.get("/incomes",(req,res)=>{
@@ -49,23 +63,94 @@ app.get("/expenses",async(req,res)=>{
     return res.json(expenses);
 });
 
-app.post("/addExpense",async (req,res)=>{
-    const data=req.body.newExpense;
-    console.log(req.body)
-    // console.log(data.json());
-    // return res.json(data);
-    const expense=new Expense(data);
-        try{
-            await expense.save(); 
-        }
-        catch(err){
-            console.log(err);
-            return res.status(500).json({ error: "Failed to save expense" });
-        }
-        
-    return res.json(expense);
+app.get("/getIncomes",async(req,res)=>{
+    const incomes = await Income.find();
+    return res.json(incomes);
+});
 
-})
+app.get("/getCategories",async(req,res)=>{
+    const categories = await Category.find();
+    return res.json(categories);
+});
+
+app.get("/getExpenses",async(req,res)=>{
+    const expenses = await Expense.find();
+    return res.json(expenses);
+});
+
+
+app.post("/addExpense", async (req, res) => {
+  try {
+    const { amount, category, description, date, type, userId } = req.body;
+
+    // ✅ validation
+    if (!amount || isNaN(amount)) {
+      return res.status(400).json({ error: "Invalid amount" });
+    }
+
+    if (!category) {
+      return res.status(400).json({ error: "Category required" });
+    }
+
+    let categoryDoc;
+
+    // 🔍 Check ObjectId
+    if (mongoose.Types.ObjectId.isValid(category)) {
+      categoryDoc = await Category.findById(category);
+
+      if (!categoryDoc) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+    } else {
+      // 🔍 Find by name (case insensitive)
+      categoryDoc = await Category.findOne({
+        name: category.toLowerCase(),
+        type: "expense",
+        userId
+      });
+
+      // ➕ Create if not exists
+      if (!categoryDoc) {
+        categoryDoc = await Category.create({
+          name: category.toLowerCase(),
+          type: "expense",
+          userId
+        });
+      }
+    }
+
+    // 💰 handle precision (store in paise)
+    let finalAmount = Math.round(Number(amount) * 100);
+
+    // 🔁 refund logic
+    if (type === "refund") {
+      finalAmount = -Math.abs(finalAmount);
+    } else {
+      finalAmount = Math.abs(finalAmount);
+    }
+
+    const expense = await Expense.create({
+      userId,
+      amount: finalAmount,
+      description,
+      category: categoryDoc._id,
+      type: type || "expense",
+      date: new Date(date)
+    });
+
+    // 🔥 populate for frontend
+    const populated = await expense.populate("category");
+
+    res.status(201).json({
+      ...populated.toObject(),
+      amount: populated.amount / 100 // convert back
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to save expense" });
+  }
+});
 
 // tested localhost:4000/deleteExpense/69e39fec8b09052b0be66682
 app.delete("/deleteExpense/:id",async (req,res)=>{
@@ -99,6 +184,7 @@ app.put("/updateExpense/:id",async (req,res)=>{
         const expense = await Expense.findByIdAndUpdate(id, data, { new: true });
         if (!expense) {
             return res.status(404).json({ error: "Expense not found" });
+            return res.json(expense);
         }
     }
     catch(err){
@@ -106,7 +192,7 @@ app.put("/updateExpense/:id",async (req,res)=>{
         return res.status(500).json({ error: "Failed to update expense" });
     }
 
-    return res.json(expense);
+    
 })
 
 
@@ -329,6 +415,66 @@ app.get("/getBudgetsProgress",(req,res)=>{
     }
 }; 
 })
+
+
+app.get("/analytics/monthly", async (req, res) => {
+  try {
+    // 📊 Income aggregation
+    const incomeData = await Income.aggregate([
+      {
+        $group: {
+           _id: { $month: { $toDate: "$date" } },
+          total: { $sum: "$amount" }
+        }
+      }
+    ]);
+
+    // 📊 Expense aggregation
+    const expenseData = await Expense.aggregate([
+      {
+        $group: {
+           _id: { $month: { $toDate: "$date" } },
+          total: { $sum: "$amount" }
+        }
+      }
+    ]);
+
+    // 🧠 Convert to map for fast lookup
+    const incomeMap = {};
+    const expenseMap = {};
+
+    incomeData.forEach((item) => {
+      incomeMap[item._id] = item.total;
+    });
+
+    expenseData.forEach((item) => {
+      expenseMap[item._id] = item.total;
+    });
+
+    // 📅 Month names
+    const months = [
+      "Jan","Feb","Mar","Apr","May","Jun",
+      "Jul","Aug","Sep","Oct","Nov","Dec"
+    ];
+
+    // 📦 Final result (all 12 months)
+    const result = months.map((month, index) => {
+      const m = index + 1;
+
+      return {
+        month,
+        income: incomeMap[m] || 0,
+        expense: expenseMap[m] || 0
+      };
+    });
+
+    res.json(result);
+
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: "Failed to fetch analytics" });
+  }
+});
 
 
 
