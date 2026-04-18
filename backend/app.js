@@ -1,7 +1,29 @@
+// expense tracker website
+import 'dotenv/config';
 import express from "express"
+// import Expense from './models/ExpenseModel.js';
+// import expenses from './dummyData/expense.json' with { type: 'json' }
+import incomes from './dummyData/income.json' with { type: 'json' }
+import categories from './dummyData/categories.json' with { type: 'json' }
+import authRoutes from "./Routes/authRoutes.js";
+import  {connectDB} from "./config/db.js";
+import Expense from "./models/ExpenseModel.js";
+import Category from "./models/CategoryModel.js";
+import Budget from "./models/Budgetmodel.js";
+import cors from "cors";
+import { ca, ur } from 'zod/v4/locales';
+import Income from './models/IncomeModel.js';
+
+
+
+
+
+
+
+await connectDB();
 
 const app=express();
-
+app.use(express.json());
 
 app.get("/",(req,res)=>{
     return res.send("hello from backend")
@@ -9,6 +31,344 @@ app.get("/",(req,res)=>{
 
 
 
-app.listen(4000,()=>{
-    console.log("hlo")
+app.get("/incomes",(req,res)=>{
+    return res.json(incomes);
 })
+
+app.get("/categories",(req,res)=>{
+    return res.json(categories)
+})
+
+app.get("/reports",(req,res)=>{
+    return res.send("reports data")
+})
+
+
+app.get("/expenses",async(req,res)=>{
+    const expenses = await Expense.find();
+    return res.json(expenses);
+});
+
+app.post("/addExpense",async (req,res)=>{
+    const data=req.body.newExpense;
+    console.log(req.body)
+    // console.log(data.json());
+    // return res.json(data);
+    const expense=new Expense(data);
+        try{
+            await expense.save(); 
+        }
+        catch(err){
+            console.log(err);
+            return res.status(500).json({ error: "Failed to save expense" });
+        }
+        
+    return res.json(expense);
+
+})
+
+// tested localhost:4000/deleteExpense/69e39fec8b09052b0be66682
+app.delete("/deleteExpense/:id",async (req,res)=>{
+   const { id } = req.params;
+    const expense = await Expense.findByIdAndDelete(id);
+    return res.json(expense);
+})
+
+// tested localhost:4000/getExpense/69e39fec8b09052b0be66682
+app.get("/getExpense/:id",async (req,res)=>{
+    const { id } = req.params;
+    try{
+    const expense = await Expense.findById(id);
+    if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+    }}
+    catch(err){
+        console.log(err);
+        return res.status(500).json({ error: "Failed to retrieve expense" });
+    }
+
+
+    return res.json(expense);
+})
+
+// tested
+app.put("/updateExpense/:id",async (req,res)=>{
+    const { id } = req.params;
+    const data = req.body;
+    try{
+        const expense = await Expense.findByIdAndUpdate(id, data, { new: true });
+        if (!expense) {
+            return res.status(404).json({ error: "Expense not found" });
+        }
+    }
+    catch(err){
+        console.log(err);
+        return res.status(500).json({ error: "Failed to update expense" });
+    }
+
+    return res.json(expense);
+})
+
+
+//  tested
+app.get("/getIncome/:id",async (req,res)=>{
+    const { id } = req.params;
+
+    try {
+        const income = await Income.findById(id);
+        if (!income) {
+            return res.status(404).json({ error: "Income not found" });
+        }
+        return res.json(income);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to retrieve income" });
+    }
+    
+})
+
+
+// tested
+app.post("/addIncome",async (req,res)=>{
+    const data = req.body;
+    console.log(data)
+    const income = new Income(data);
+    try{
+        const data=await income.save();
+    }catch(err){
+        console.log(err);
+        return res.status(500).json({ error: "Failed to save income" });
+    }
+    return res.json(income);
+})
+
+app.delete("/deleteIncome/:id",async (req,res)=>{
+    const { id } = req.params;
+    try {
+        const income = await Income.findByIdAndDelete(id);
+        if (!income) {
+            return res.status(404).json({ error: "Income not found" });
+        }
+        return res.json(income);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to delete income" });
+
+    }
+});
+
+app.put("/updateIncome/:id",async (req,res)=>{
+    const { id } = req.params;
+    const data = req.body;
+    try {
+        const income = await Income.findByIdAndUpdate(id, data, { new: true });
+        if (!income) {
+            return res.status(404).json({ error: "Income not found" });
+        }
+        return res.json(income);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to update income" });
+    }
+})
+
+
+// tested  
+app.get("/getCategory/:id",async (req,res)=>{
+    const { id } = req.params;
+    try{
+     const category = await Category.findById(id);
+    if (!category) {
+        return res.status(404).json({ error: "Category not found" });   
+
+    }
+    return res.json(category);
+}catch(err){
+    console.log(err);
+    return res.status(500).json({ error: "Failed to retrieve category" });
+}
+})
+// tested
+app.post("/addCategory",async (req,res)=>{
+    const data = req.body;
+    try {
+        const category = new Category(data);
+          const result=await category.save();
+          if(!result){
+            return res.status(500).json({ error: "Failed to save category" });
+          }
+            return res.json(category);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to save category" });
+    }
+})
+// tested
+app.put("/updateCategory/:id",async (req,res)=>{
+    const { id } = req.params;
+    const data = req.body;
+    try {
+        const category = await Category.findByIdAndUpdate(id, data, { returnDocument: "after" });
+        if (!category) {
+            return res.status(404).json({ error: "Category not found" });
+        }
+        return res.json(category);
+
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to update category" });
+    }
+})
+// tested
+app.delete("/deleteCategory/:id",async (req,res)=>{
+    const { id } = req.params;
+    try {
+            const category = await Category.findByIdAndDelete(id);
+            if(!category){
+                return res.status(404).json({ error: "Category not found" });
+            }
+            return res.json(category);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to delete category" });
+    }
+})
+
+
+
+app.get("/getBudget/:id",async (req,res)=>{
+    const { id } = req.params;
+    const budget = await Budget.findById(id);
+    return res.json(budget);
+})
+
+app.post("/addBudget",async (req,res)=>{
+    const data = req.body;
+    const budget = new Budget(data);
+    try {
+        const result = await budget.save();
+        if (!result) {
+            return res.status(500).json({ error: "Failed to save budget" });
+        }
+        return res.json(budget);
+    }
+    catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to save budget" });
+    }
+})
+
+app.put("/updateBudget/:id",async (req,res)=>{
+    const { id } = req.params;
+    const data = req.body;
+    try {
+        const budget = await Budget.findByIdAndUpdate(id, data, { returnDocument: "after" });
+        if (!budget) {
+            return res.status(404).json({ error: "Budget not found" });
+        }
+        return res.json(budget);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ error: "Failed to update budget" });
+    }
+});
+
+
+app.get("/getBudgetsProgress",(req,res)=>{
+   async (req, res) => {
+    try {
+        const { userId, month, year } = req.query;
+
+        const budgets = await Budget.find({ userId, month, year });
+
+        const result = await Promise.all(
+            budgets.map(async (budget) => {
+
+                const start = new Date(year, month - 1, 1);
+                const end = new Date(year, month, 31);
+
+                const expenses = await Expense.aggregate([
+                    {
+                        $match: {
+                            category: budget.category,
+                            date: { $gte: start, $lte: end }
+                        }
+                    },
+                    {
+                        $group: {
+                            _id: null,
+                            total: {
+                                $sum: {
+                                    $cond: [
+                                        { $eq: ["$type", "refund"] },
+                                        { $multiply: ["$amount", -1] },
+                                        "$amount"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                ]);
+
+                const spent = expenses[0]?.total || 0;
+
+                return {
+                    category: budget.category,
+                    limit: budget.limit,
+                    spent,
+                    remaining: budget.limit - spent,
+                    percentUsed: (spent / budget.limit) * 100
+                };
+            })
+        );
+
+        res.json(result);
+
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+}; 
+})
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+app.post("/generate-report",async (req,res)=>{
+    // Logic for generating report
+    return res.json({ message: "Report generated successfully" });
+});
+
+app.get("/export-data",(req,res)=>{
+    return res.send("export data")
+})
+
+app.use("/auth", authRoutes);
+
+
+
+app.get("/register",(req,res)=>{
+    return res.send("register")
+})
+
+
+
+
+
+app.listen(4000,()=>{
+    console.log("server is running on port 4000")
+})  
+

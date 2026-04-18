@@ -1,0 +1,22 @@
+
+
+[
+    {
+        "id":1,
+        "title":"Salary",
+        "amount":5000,
+        "date":"2023-06-01"
+    },
+    {
+        "id":2,
+        "title":"Freelance Project",
+        "amount":2000,
+        "date":"2023-06-15"
+    },
+    {
+        "id":3,
+        "title":"Investment Returns",
+        "amount":1500,
+        "date":"2023-06-20"
+    }
+]
