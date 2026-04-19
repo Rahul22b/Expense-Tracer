@@ -98,17 +98,17 @@ const Home = () => {
 
           <div className="bg-green-600 text-white p-4 rounded-lg shadow">
             <h2>Income</h2>
-            <p className="text-2xl font-bold">{format(totalIncome)}</p>
+            <p className="text-2xl font-bold">{format(totalIncome/100)}</p>
           </div>
 
           <div className="bg-red-600 text-white p-4 rounded-lg shadow">
             <h2>Expense</h2>
-            <p className="text-2xl font-bold">{format(totalExpense)}</p>
+            <p className="text-2xl font-bold">{format(totalExpense/100)}</p>
           </div>
 
           <div className="bg-blue-600 text-white p-4 rounded-lg shadow">
             <h2>Balance</h2>
-            <p className="text-2xl font-bold">{format(balance)}</p>
+            <p className="text-2xl font-bold">{format(balance/100)}</p>
           </div>
 
         </div>
@@ -154,7 +154,7 @@ const Home = () => {
 
         {/* Charts */}
         <div className="mt-8 space-y-8">
-          <ExpenseChart income={totalIncome} expense={totalExpense} />
+          <ExpenseChart income={totalIncome/100} expense={totalExpense/100} />
           <IncomeExpenseBar data={monthlyData} />
         </div>
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Navbar from "../../components/Navbar";
 import toast from "react-hot-toast";
+import IncomeDetail from "../../components/IncomeDetail";
 
 const API = "http://localhost:4000";
 
@@ -8,13 +9,16 @@ const Income = () => {
   const [incomes, setIncomes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [showDetail, setShowDetail] = useState(false);
+const [selectedId, setSelectedId] = useState(null);
 
   const [form, setForm] = useState({
-    amount: "",
-    source: "",
-    date: "",
-    description: ""
-  });
+  amount: "",
+  category: "",
+  date: "",
+  description: ""
+});
 
   // 🔄 Fetch
   const fetchIncomes = async () => {
@@ -36,8 +40,26 @@ const Income = () => {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${API}/getCategories`,{
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include"
+      });
+      const categoriesData = await res.json();
+      const filtered = categoriesData.filter(c => c.type === "income");
+      setCategories(filtered);
+    } catch {
+      toast.error("Failed to load categories");
+    }
+  };
+
   useEffect(() => {
     fetchIncomes();
+    fetchCategories();
   }, []);
 
   // 🧾 Input
@@ -63,10 +85,10 @@ const Income = () => {
       const res = await fetch(`${API}/addIncome`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          amount: Number(form.amount)
-        }),
+       body: JSON.stringify({
+  ...form,
+  amount: Number(form.amount) * 100
+}),
         credentials: "include"
       });
 
@@ -89,7 +111,7 @@ const Income = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          amount: Number(form.amount)
+          amount: Number(form.amount)*100
         }),
         credentials: "include"
       });
@@ -109,7 +131,7 @@ const Income = () => {
   const resetForm = () => {
     setForm({
       amount: "",
-      source: "",
+      category: "",
       date: "",
       description: ""
     });
@@ -117,15 +139,15 @@ const Income = () => {
   };
 
   // ✏️ Edit click
-  const handleEdit = (item) => {
-    setForm({
-      amount: item.amount,
-      source: item.source,
-      date: item.date?.slice(0, 10),
-      description: item.description
-    });
-    setEditingId(item._id);
-  };
+const handleEdit = (item) => {
+  setForm({
+    amount: item.amount / 100,
+    category: item.category?._id || item.category,
+    date: item.date?.slice(0, 10),
+    description: item.description
+  });
+  setEditingId(item._id);
+};
 
   // ❌ Delete
   const handleDelete = async (id) => {
@@ -142,7 +164,7 @@ const Income = () => {
     }
   };
 
-  const total = incomes.reduce((sum, i) => sum + i.amount, 0);
+const total = incomes.reduce((sum, i) => sum + i.amount, 0) / 100;
 
   return (
     <>
@@ -166,14 +188,19 @@ const Income = () => {
             className="w-full p-2 bg-black text-white"
           />
 
-          <input
-            type="text"
-            name="source"
-            placeholder="Source (Salary, Freelance...)"
-            value={form.source}
-            onChange={handleChange}
-            className="w-full p-2 bg-black text-white"
-          />
+         <select
+  name="category"
+  value={form.category}
+  onChange={handleChange}
+  className="w-full p-2 bg-black text-white"
+>
+  <option value="">Select Category</option>
+  {categories.map((c) => (
+    <option key={c._id} value={c._id}>
+      {c.name}
+    </option>
+  ))}
+</select>
 
           <input
             type="date"
@@ -222,11 +249,19 @@ const Income = () => {
             incomes.map((item) => (
               <div
                 key={item._id}
+              onClick={() => {
+  setSelectedId(item._id);
+  setShowDetail(true);
+}}
                 className="bg-zinc-800 p-3 rounded flex justify-between items-center"
               >
                 <div>
-                  <p>₹{item.amount}</p>
-                  <p className="text-sm text-gray-400">{item.source}</p>
+                  <p>₹{item.amount/100}</p>
+                 <p className="text-sm text-gray-400">
+                  {item.category?.name}
+</p>
+
+
                   <p className="text-xs text-gray-500">{item.description}</p>
                   <p className="text-xs text-gray-600">
                     {item.date?.slice(0, 10)}
@@ -253,6 +288,26 @@ const Income = () => {
           )}
         </div>
       </div>
+
+{showDetail && (
+  <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+    
+    <div className="bg-zinc-900 w-[90%] max-w-lg p-4 rounded relative">
+      
+      {/* Close button */}
+      <button
+        onClick={() => setShowDetail(false)}
+        className="absolute top-2 right-2 text-white"
+      >
+        ✕
+      </button>
+
+      {/* Detail component */}
+      <IncomeDetail id={selectedId} />
+    </div>
+  </div>
+)}
+
     </>
   );
 };

@@ -15,30 +15,26 @@ const incomeSchema = new Schema({
 
   description: {
     type: String,
-    required: true,
     trim: true
   },
 
-  source: {
-    type: String,
+  category: {
+    type: Schema.Types.ObjectId,
+    ref: "Category",
     required: true,
-    trim: true
+    index: true
   },
 
   date: {
     type: Date,
-    required: true,
     default: Date.now,
     index: true
   }
 
 }, { timestamps: true });
 
-/* 🔒 Ensure amount always positive */
-incomeSchema.pre("save", function (next) {
-  this.amount = Math.abs(this.amount);
-  next();
-});
+
+
 
 /* ⚡ Index for dashboard queries */
 incomeSchema.index({ userId: 1, date: -1 });

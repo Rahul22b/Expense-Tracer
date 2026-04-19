@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Navbar from "../../components/Navbar";
 import toast from "react-hot-toast";
+import ExpenseDetail from "../../components/ExpenseDetail";
 
 const API = "http://localhost:4000";
 
@@ -9,13 +10,16 @@ const Expense = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+   const [showDetail, setShowDetail] = useState(false);
+const [selectedId, setSelectedId] = useState(null);
 
   const [form, setForm] = useState({
-    amount: "",
-    category: "",
-    date: "",
-    description: ""
-  });
+  amount: "",
+  category: "",
+  date: "",
+  description: "",
+  isRefund: false
+});
 
   // 🔄 Fetch
   const fetchData = async () => {
@@ -30,7 +34,7 @@ const Expense = () => {
           },
           credentials: "include"
         }),
-        fetch(`${API}/categories`,{
+        fetch(`${API}/getCategories`,{
           method: "GET",
           headers: {
             "Content-Type": "application/json"
@@ -40,7 +44,9 @@ const Expense = () => {
       ]); 
       
       setExpenses(await expRes.json());
-      setCategories(await catRes.json());
+      const categoriesData = await catRes.json();
+      const filtered = categoriesData.filter(c => c.type === "expense");
+      setCategories(filtered);
     } catch {
       toast.error("Failed to load data");
     } finally {
@@ -75,6 +81,7 @@ const Expense = () => {
 
   // ➕ ADD
   const addExpense = async () => {
+    const toPaise = (value) => Math.round(Number(value) * 100);
     try {
       const res = await fetch(`${API}/addExpense`, {
         method: "POST",
@@ -84,7 +91,8 @@ const Expense = () => {
         credentials: "include",
         body: JSON.stringify({
           ...form,
-          amount: Number(form.amount)
+          amount: toPaise(form.amount),
+           type: form.isRefund ? "refund" : "expense"
         })
       });
 
@@ -102,6 +110,7 @@ const Expense = () => {
 
   // ✏️ UPDATE
   const updateExpense = async () => {
+    const toPaise = (value) => Math.round(Number(value) * 100);
     try {
       const res = await fetch(`${API}/updateExpense/${editingId}`, {
         method: "PUT",
@@ -111,7 +120,8 @@ const Expense = () => {
         credentials: "include",
         body: JSON.stringify({
           ...form,
-          amount: Number(form.amount)
+          amount: toPaise(form.amount),
+           type: form.isRefund ? "refund" : "expense"
         })
       });
 
@@ -128,31 +138,33 @@ const Expense = () => {
   };
 
   // 🔄 Reset
-  const resetForm = () => {
-    setForm({
-      amount: "",
-      category: "",
-      date: "",
-      description: ""
-    });
-    setEditingId(null);
-  };
+ const resetForm = () => {
+  setForm({
+    amount: "",
+    category: "",
+    date: "",
+    description: "",
+    isRefund: false
+  });
+};
 
   // ✏️ Edit
   const handleEdit = (item) => {
-    setForm({
-      amount: item.amount*100,
-      category: item.category?._id || item.category,
-      date: item.date?.slice(0, 10),
-      description: item.description
-    });
-    setEditingId(item._id);
-  };
+  setForm({
+    amount: item.amount / 100,
+    
+    category: item.category?._id || item.category,
+    date: item.date?.slice(0, 10),
+    description: item.description,
+    isRefund: item.isRefund || false
+  });
+  setEditingId(item._id);
+};
 
   // ❌ Delete
   const handleDelete = async (id) => {
     try {
-      await fetch(`${API}/deleteExpense/${id}`, { method: "DELETE" ,credentials: true});
+      await fetch(`${API}/deleteExpense/${id}`, { method: "DELETE" ,credentials:"include"});
       setExpenses((prev) => prev.filter((i) => i._id !== id));
       toast.success("Deleted");
     } catch {
@@ -160,7 +172,9 @@ const Expense = () => {
     }
   };
 
- const total = expenses.reduce((sum, i) => sum + i.amount, 0) / 100;
+ const total = expenses.reduce((sum, i) => {
+  return sum + (i.isRefund ? -i.amount : i.amount);
+}, 0) / 100;
 
   return (
     <>
@@ -182,6 +196,18 @@ const Expense = () => {
             onChange={handleChange}
             className="w-full p-2 bg-black text-white"
           />
+
+          <select
+  name="isRefund"
+  value={form.isRefund}
+  onChange={(e) =>
+    setForm((p) => ({ ...p, isRefund: e.target.value === "true" }))
+  }
+  className="w-full p-2 bg-black text-white"
+>
+  <option value="false">Expense</option>
+  <option value="true">Refund</option>
+</select>
 
           <select
             name="category"
@@ -241,14 +267,17 @@ const Expense = () => {
           ) : (
             expenses.map((item) => (
               <div
+              onClick={() => {
+  setSelectedId(item._id);
+  setShowDetail(true);
+}}
                 key={item._id}
                 className="bg-zinc-800 p-3 rounded flex justify-between items-center"
               >
                 <div>
-                  <p>₹{item.amount/100}</p>
-                  <p className="text-sm text-gray-400">
-                    {item.category?.name}
-                  </p>
+                  <p className={item.isRefund ? "text-green-400" : "text-red-400"}>
+  {item.isRefund ? "+₹" : "-₹"}{item.amount / 100}
+</p>
                   <p className="text-xs text-gray-500">{item.description}</p>
                   <p className="text-xs text-gray-600">
                     {item.date?.slice(0, 10)}
@@ -275,6 +304,26 @@ const Expense = () => {
           )}
         </div>
       </div>
+
+      {/* DETAIL MODAL */}
+      {showDetail && (
+  <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+    
+    <div className="bg-zinc-900 w-[90%] max-w-lg p-4 rounded relative">
+      
+      {/* Close button */}
+      <button
+        onClick={() => setShowDetail(false)}
+        className="absolute top-2 right-2 text-white"
+      >
+        ✕
+      </button>
+
+      {/* Detail component */}
+      <ExpenseDetail id={selectedId} />
+    </div>
+  </div>
+)}
     </>
   );
 };

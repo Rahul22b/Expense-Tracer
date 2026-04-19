@@ -49,114 +49,78 @@ app.use("/", userRoutes);
 
 
 app.get("/incomes",checkAuth,(req,res)=>{
+    const incomes = Income.find({userId:req.user._id});
     return res.json(incomes);
 })
 
-app.get("/categories",checkAuth,(req,res)=>{
-    return res.json(categories)
-})
+
 
 app.get("/reports",checkAuth,(req,res)=>{
+    const reports = "reports data";
     return res.send("reports data")
 })
 
 
 app.get("/expenses",checkAuth,async(req,res)=>{
-    const expenses = await Expense.find();
+
+    const expenses = await Expense.find({userId:req.user._id}).populate({
+    path: "category",
+    match: { type: "expense" }
+  });
     return res.json(expenses);
 });
 
 app.get("/getIncomes",checkAuth,async(req,res)=>{
-    const incomes = await Income.find();
+    const incomes = await Income.find({userId:req.user._id});
     return res.json(incomes);
 });
 
-app.get("/getCategories",async(req,res)=>{
-    const categories = await Category.find();
+app.get("/getCategories",checkAuth,async(req,res)=>{
+    const categories = await Category.find({userId:req.user._id});
     return res.json(categories);
 });
 
 app.get("/getExpenses",checkAuth,async(req,res)=>{
     
-    const expenses = await Expense.find();
+    const expenses = await Expense.find({userId:req.user._id}).populate("category");
     return res.json(expenses);
 });
 
 
-app.post("/addExpense",checkAuth,async (req, res) => {
-    const { _id:userId} = req.user;
-
-    console.log("_id ",userId);
-
-        
-
-    console.log("userisn",userId);
+app.post("/addExpense", checkAuth, async (req, res) => {
+  const { _id: userId } = req.user;
+    // return res.json({ message: "Expense endpoint working" });
   try {
-    const { amount, category, description, date, type} = req.body;
+    const { amount, category, description, date,isRefund } = req.body;
 
-    // ✅ validation
-    if (!amount || isNaN(amount)) {
-      return res.status(400).json({ error: "Invalid amount" });
+    // ✅ amount MUST be paise (integer)
+    if (!Number.isInteger(amount) || amount <= 0) {
+      return res.status(400).json({ error: "Amount must be integer (paise)" });
     }
 
-    if (!category) {
-      return res.status(400).json({ error: "Category required" });
-    }
 
     let categoryDoc;
 
-    // 🔍 Check ObjectId
     if (mongoose.Types.ObjectId.isValid(category)) {
       categoryDoc = await Category.findById(category);
-
       if (!categoryDoc) {
         return res.status(404).json({ error: "Category not found" });
       }
-    } else {
-      // 🔍 Find by name (case insensitive)
-      categoryDoc = await Category.findOne({
-        name: category.toLowerCase(),
-        type: "expense",
-        userId
-      });
-
-      // ➕ Create if not exists
-      if (!categoryDoc) {
-        categoryDoc = await Category.create({
-            
-          name: category.toLowerCase(),
-          type: "expense",
-          userId
-        });
-      }
-    }
-
-    // 💰 handle precision (store in paise)
-    let finalAmount = Math.round(Number(amount) * 100);
-
-    // 🔁 refund logic
-    if (type === "refund") {
-      finalAmount = -Math.abs(finalAmount);
-    } else {
-      finalAmount = Math.abs(finalAmount);
-    }
+    } 
 
     const expense = await Expense.create({
       userId,
-      amount: finalAmount,
+      amount, // ✅ already paise
       description,
       category: categoryDoc._id,
-      type: type || "expense",
-      date: new Date(date)
+      isRefund,
+      date: date ? new Date(date) : new Date()
     });
 
-    // 🔥 populate for frontend
     const populated = await expense.populate("category");
 
-    res.status(201).json({
-      ...populated.toObject(),
-      amount: populated.amount / 100 // convert back
-    });
+    // ✅ return paise (NO conversion)
+    res.status(201).json(populated);
 
   } catch (err) {
     console.error(err);
@@ -164,7 +128,9 @@ app.post("/addExpense",checkAuth,async (req, res) => {
   }
 });
 
-// tested localhost:4000/deleteExpense/69e39fec8b09052b0be66682
+
+
+
 app.delete("/deleteExpense/:id",checkAuth,async (req,res)=>{
    const { id } = req.params;
     const expense = await Expense.findByIdAndDelete(id);
@@ -178,14 +144,14 @@ app.get("/getExpense/:id",checkAuth,async (req,res)=>{
     const expense = await Expense.findById(id);
     if (!expense) {
         return res.status(404).json({ error: "Expense not found" });
-    }}
+    }
+
+    return res.json(expense);
+    }
     catch(err){
         console.log(err);
         return res.status(500).json({ error: "Failed to retrieve expense" });
     }
-
-
-    return res.json(expense);
 })
 
 // tested
@@ -220,14 +186,15 @@ app.get("/getIncome/:id",checkAuth,async (req,res)=>{
         console.log(error);
         return res.status(500).json({ error: "Failed to retrieve income" });
     }
-
+   
 })
 
 
 // tested
 app.post("/addIncome",checkAuth,async (req,res)=>{
+    const { _id:userId } = req.user;
     const data = req.body;
-    console.log(data)
+    data.userId = userId;
     const income = new Income(data);
     try{
         await income.save();
@@ -286,7 +253,9 @@ app.get("/getCategory/:id",checkAuth,async (req,res)=>{
 })
 // tested
 app.post("/addCategory",checkAuth,async (req,res)=>{
+    const { _id:userId } = req.user;
     const data = req.body;
+    data.userId = userId;
     try {
         const category = new Category(data);
           const result=await category.save();

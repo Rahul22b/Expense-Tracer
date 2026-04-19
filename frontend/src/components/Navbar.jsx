@@ -30,6 +30,10 @@ const Navbar = () => {
           Expense
         </Link>
 
+        <Link to="/categories" className="hover:text-gray-300">
+          Categories
+        </Link>
+
         {/* Logout */}
         <button
           onClick={handleLogout}
@@ -37,6 +41,10 @@ const Navbar = () => {
         >
           Logout
         </button>
+
+       
+
+        
       </div>
     </nav>
   );

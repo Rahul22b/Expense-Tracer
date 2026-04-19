@@ -13,6 +13,7 @@ import {
   Link,
   Navigate
 } from "react-router-dom";
+import Category from './pages/Dashboard/Category.jsx';
 
 
 function App() {
@@ -26,6 +27,8 @@ function App() {
           <Route path="/dashboard" element={<Home />} />
           <Route path="/income" element={<Income />} />
           <Route path="/expense" element={<Expense />} />
+          <Route path="/categories" element={<Category/>} />
+
 
 
         </Routes>
@@ -37,9 +40,9 @@ function App() {
 export default App;
 
 const Root = () => {
-  const isAuthenticated = !!localStorage.getItem("token");
+  const isAuthenticated = document.cookie.split(";").some(cookie => cookie.trim().startsWith("sid="));
   return isAuthenticated
-    ? <Navigate to="/dashboard" /> : <Navigate to="/dashboard" /> 
+    ? <Navigate to="/dashboard" /> : <Navigate to="/login" /> 
     // : <Navigate to="/login" />;
 };
 
