@@ -20,7 +20,13 @@ const Income = () => {
   const fetchIncomes = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API}/getIncomes`);
+      const res = await fetch(`${API}/getIncomes`,{
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include"
+      });
       const data = await res.json();
       setIncomes(data || []);
     } catch {
@@ -60,7 +66,8 @@ const Income = () => {
         body: JSON.stringify({
           ...form,
           amount: Number(form.amount)
-        })
+        }),
+        credentials: "include"
       });
 
       if (!res.ok) throw new Error();
@@ -83,7 +90,8 @@ const Income = () => {
         body: JSON.stringify({
           ...form,
           amount: Number(form.amount)
-        })
+        }),
+        credentials: "include"
       });
 
       if (!res.ok) throw new Error();
@@ -123,7 +131,8 @@ const Income = () => {
   const handleDelete = async (id) => {
     try {
       await fetch(`${API}/deleteIncome/${id}`, {
-        method: "DELETE"
+        method: "DELETE",
+        credentials: "include"
       });
 
       setIncomes((prev) => prev.filter((i) => i._id !== id));

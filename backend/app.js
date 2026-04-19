@@ -16,7 +16,9 @@ import Income from './models/IncomeModel.js';
 import crypto from 'crypto';
 import { exec } from 'child_process';
 import { Resend } from 'resend';
-
+import checkAuth from './middlewares/authMiddleware.js';
+import userRoutes from './Routes/userRoutes.js';
+import redisClient from './config/redis.js';
 
 
 
@@ -43,27 +45,28 @@ app.get("/",(req,res)=>{
 
 
 app.use("/auth", authRoutes);
+app.use("/", userRoutes);
 
 
-app.get("/incomes",(req,res)=>{
+app.get("/incomes",checkAuth,(req,res)=>{
     return res.json(incomes);
 })
 
-app.get("/categories",(req,res)=>{
+app.get("/categories",checkAuth,(req,res)=>{
     return res.json(categories)
 })
 
-app.get("/reports",(req,res)=>{
+app.get("/reports",checkAuth,(req,res)=>{
     return res.send("reports data")
 })
 
 
-app.get("/expenses",async(req,res)=>{
+app.get("/expenses",checkAuth,async(req,res)=>{
     const expenses = await Expense.find();
     return res.json(expenses);
 });
 
-app.get("/getIncomes",async(req,res)=>{
+app.get("/getIncomes",checkAuth,async(req,res)=>{
     const incomes = await Income.find();
     return res.json(incomes);
 });
@@ -73,15 +76,23 @@ app.get("/getCategories",async(req,res)=>{
     return res.json(categories);
 });
 
-app.get("/getExpenses",async(req,res)=>{
+app.get("/getExpenses",checkAuth,async(req,res)=>{
+    
     const expenses = await Expense.find();
     return res.json(expenses);
 });
 
 
-app.post("/addExpense", async (req, res) => {
+app.post("/addExpense",checkAuth,async (req, res) => {
+    const { _id:userId} = req.user;
+
+    console.log("_id ",userId);
+
+        
+
+    console.log("userisn",userId);
   try {
-    const { amount, category, description, date, type, userId } = req.body;
+    const { amount, category, description, date, type} = req.body;
 
     // ✅ validation
     if (!amount || isNaN(amount)) {
@@ -112,6 +123,7 @@ app.post("/addExpense", async (req, res) => {
       // ➕ Create if not exists
       if (!categoryDoc) {
         categoryDoc = await Category.create({
+            
           name: category.toLowerCase(),
           type: "expense",
           userId
@@ -153,14 +165,14 @@ app.post("/addExpense", async (req, res) => {
 });
 
 // tested localhost:4000/deleteExpense/69e39fec8b09052b0be66682
-app.delete("/deleteExpense/:id",async (req,res)=>{
+app.delete("/deleteExpense/:id",checkAuth,async (req,res)=>{
    const { id } = req.params;
     const expense = await Expense.findByIdAndDelete(id);
     return res.json(expense);
 })
 
 // tested localhost:4000/getExpense/69e39fec8b09052b0be66682
-app.get("/getExpense/:id",async (req,res)=>{
+app.get("/getExpense/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     try{
     const expense = await Expense.findById(id);
@@ -177,27 +189,25 @@ app.get("/getExpense/:id",async (req,res)=>{
 })
 
 // tested
-app.put("/updateExpense/:id",async (req,res)=>{
+app.put("/updateExpense/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     const data = req.body;
     try{
         const expense = await Expense.findByIdAndUpdate(id, data, { new: true });
         if (!expense) {
             return res.status(404).json({ error: "Expense not found" });
-            return res.json(expense);
         }
+        return res.json(expense);
     }
     catch(err){
         console.log(err);
         return res.status(500).json({ error: "Failed to update expense" });
     }
-
-    
 })
 
 
-//  tested
-app.get("/getIncome/:id",async (req,res)=>{
+//  tested  
+app.get("/getIncome/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
 
     try {
@@ -210,17 +220,17 @@ app.get("/getIncome/:id",async (req,res)=>{
         console.log(error);
         return res.status(500).json({ error: "Failed to retrieve income" });
     }
-    
+
 })
 
 
 // tested
-app.post("/addIncome",async (req,res)=>{
+app.post("/addIncome",checkAuth,async (req,res)=>{
     const data = req.body;
     console.log(data)
     const income = new Income(data);
     try{
-        const data=await income.save();
+        await income.save();
     }catch(err){
         console.log(err);
         return res.status(500).json({ error: "Failed to save income" });
@@ -228,7 +238,7 @@ app.post("/addIncome",async (req,res)=>{
     return res.json(income);
 })
 
-app.delete("/deleteIncome/:id",async (req,res)=>{
+app.delete("/deleteIncome/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     try {
         const income = await Income.findByIdAndDelete(id);
@@ -243,7 +253,7 @@ app.delete("/deleteIncome/:id",async (req,res)=>{
     }
 });
 
-app.put("/updateIncome/:id",async (req,res)=>{
+app.put("/updateIncome/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     const data = req.body;
     try {
@@ -260,7 +270,7 @@ app.put("/updateIncome/:id",async (req,res)=>{
 
 
 // tested  
-app.get("/getCategory/:id",async (req,res)=>{
+app.get("/getCategory/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     try{
      const category = await Category.findById(id);
@@ -275,7 +285,7 @@ app.get("/getCategory/:id",async (req,res)=>{
 }
 })
 // tested
-app.post("/addCategory",async (req,res)=>{
+app.post("/addCategory",checkAuth,async (req,res)=>{
     const data = req.body;
     try {
         const category = new Category(data);
@@ -290,7 +300,7 @@ app.post("/addCategory",async (req,res)=>{
     }
 })
 // tested
-app.put("/updateCategory/:id",async (req,res)=>{
+app.put("/updateCategory/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     const data = req.body;
     try {
@@ -306,7 +316,7 @@ app.put("/updateCategory/:id",async (req,res)=>{
     }
 })
 // tested
-app.delete("/deleteCategory/:id",async (req,res)=>{
+app.delete("/deleteCategory/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     try {
             const category = await Category.findByIdAndDelete(id);
@@ -322,13 +332,13 @@ app.delete("/deleteCategory/:id",async (req,res)=>{
 
 
 
-app.get("/getBudget/:id",async (req,res)=>{
+app.get("/getBudget/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     const budget = await Budget.findById(id);
     return res.json(budget);
 })
 
-app.post("/addBudget",async (req,res)=>{
+app.post("/addBudget",checkAuth,async (req,res)=>{
     const data = req.body;
     const budget = new Budget(data);
     try {
@@ -344,7 +354,7 @@ app.post("/addBudget",async (req,res)=>{
     }
 })
 
-app.put("/updateBudget/:id",async (req,res)=>{
+app.put("/updateBudget/:id",checkAuth,async (req,res)=>{
     const { id } = req.params;
     const data = req.body;
     try {
@@ -360,8 +370,7 @@ app.put("/updateBudget/:id",async (req,res)=>{
 });
 
 
-app.get("/getBudgetsProgress",(req,res)=>{
-   async (req, res) => {
+app.get("/getBudgetsProgress",checkAuth,async (req, res) => {
     try {
         const { userId, month, year } = req.query;
 
@@ -413,11 +422,9 @@ app.get("/getBudgetsProgress",(req,res)=>{
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
-}; 
-})
+});
 
-
-app.get("/analytics/monthly", async (req, res) => {
+app.get("/analytics/monthly",checkAuth, async (req, res) => {
   try {
     // 📊 Income aggregation
     const incomeData = await Income.aggregate([

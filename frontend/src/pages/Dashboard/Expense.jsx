@@ -23,10 +23,22 @@ const Expense = () => {
       setLoading(true);
 
       const [expRes, catRes] = await Promise.all([
-        fetch(`${API}/getExpenses`),
-        fetch(`${API}/categories`)
-      ]);
-
+        fetch(`${API}/getExpenses`,{
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          credentials: "include"
+        }),
+        fetch(`${API}/categories`,{
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          credentials: "include"
+        })
+      ]); 
+      
       setExpenses(await expRes.json());
       setCategories(await catRes.json());
     } catch {
@@ -69,6 +81,7 @@ const Expense = () => {
         headers: {
           "Content-Type": "application/json"
         },
+        credentials: "include",
         body: JSON.stringify({
           ...form,
           amount: Number(form.amount)
@@ -95,6 +108,7 @@ const Expense = () => {
         headers: {
           "Content-Type": "application/json"
         },
+        credentials: "include",
         body: JSON.stringify({
           ...form,
           amount: Number(form.amount)
@@ -127,7 +141,7 @@ const Expense = () => {
   // ✏️ Edit
   const handleEdit = (item) => {
     setForm({
-      amount: item.amount,
+      amount: item.amount*100,
       category: item.category?._id || item.category,
       date: item.date?.slice(0, 10),
       description: item.description
@@ -138,7 +152,7 @@ const Expense = () => {
   // ❌ Delete
   const handleDelete = async (id) => {
     try {
-      await fetch(`${API}/deleteExpense/${id}`, { method: "DELETE" });
+      await fetch(`${API}/deleteExpense/${id}`, { method: "DELETE" ,credentials: true});
       setExpenses((prev) => prev.filter((i) => i._id !== id));
       toast.success("Deleted");
     } catch {
@@ -146,7 +160,7 @@ const Expense = () => {
     }
   };
 
-  const total = expenses.reduce((sum, i) => sum + i.amount, 0);
+ const total = expenses.reduce((sum, i) => sum + i.amount, 0) / 100;
 
   return (
     <>
@@ -231,7 +245,7 @@ const Expense = () => {
                 className="bg-zinc-800 p-3 rounded flex justify-between items-center"
               >
                 <div>
-                  <p>₹{item.amount}</p>
+                  <p>₹{item.amount/100}</p>
                   <p className="text-sm text-gray-400">
                     {item.category?.name}
                   </p>

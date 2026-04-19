@@ -77,8 +77,8 @@ export const verifyOtp = async (req, res, next) => {
     res.cookie('verification_proof', verificationId, {
       httpOnly: true,
       signed: true,
-      secure:true, 
-      sameSite: "none",
+      secure: false, // Set to true in production with HTTPS
+      sameSite: "lax",
       maxAge: TokenExpiryTimeMs, // MaxAge must be in MILLISECONDS for cookies
     });
     
@@ -135,8 +135,8 @@ export const loginWithGoogle = async (req, res, next) => {
       httpOnly: true,
       signed: true,
       maxAge: sessionExpiryTime,
-      sameSite: "none",
-      secure: true,
+      sameSite: "lax",
+      secure: false,
     });
     return res.json({ message: "logged in" });
   }
@@ -174,8 +174,8 @@ export const loginWithGoogle = async (req, res, next) => {
       httpOnly: true,
       signed: true,
       maxAge: sessionExpiryTime,
-      sameSite: "none",
-      secure: true,
+      sameSite: "lax",
+      secure: false,
 
     });
 
@@ -235,8 +235,8 @@ export const loginWithGithub = async (req, res, next) => {
       httpOnly: true,
       signed: true,
       maxAge: sessionExpiryTime,
-      sameSite: "none",
-      secure: true,
+      sameSite: "lax",
+      secure: false,
     });
     // return res.json({ message: "logged in" });
     return res.redirect(process.env.CLIENT_URL);
@@ -285,8 +285,8 @@ export const loginWithGithub = async (req, res, next) => {
       httpOnly: true,
       signed: true,
       maxAge: sessionExpiryTime,
-      sameSite: "none",
-      secure: true,
+      sameSite: "lax",
+      secure: false,
 
     });
 

@@ -25,9 +25,27 @@ const Home = () => {
         setLoading(true);
 
         const [incomeRes, expenseRes, monthlyRes] = await Promise.all([
-          fetch(`${API}/getIncomes`),
-          fetch(`${API}/getExpenses`),
-          fetch(`${API}/analytics/monthly`)
+          fetch(`${API}/getIncomes`,{
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            credentials: "include"
+          }),
+          fetch(`${API}/getExpenses`,{
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            credentials: "include"
+          }),
+          fetch(`${API}/analytics/monthly`,{
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            credentials: "include"
+          })
         ]);
 
         const incomeData = await incomeRes.json();

@@ -41,13 +41,12 @@ const expenseSchema = new Schema({
 }, { timestamps: true });
 
 /* 🔒 Ensure correct amount sign */
-expenseSchema.pre("save", function (next) {
+expenseSchema.pre("save", function () {
   if (this.type === "refund") {
-    this.amount = -Math.abs(this.amount); // always negative
+    this.amount = -Math.abs(this.amount);
   } else {
-    this.amount = Math.abs(this.amount);  // always positive
+    this.amount = Math.abs(this.amount);
   }
-  next();
 });
 
 /* ⚡ Index for analytics */
